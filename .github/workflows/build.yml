@@ -1,0 +1,87 @@
+
+name: PowerTools 1.3.5 - Build
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: Build PowerTools
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@v5
+
+      - name: Setup Java 21
+        uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '21'
+          cache: maven
+
+      - name: Prepare Maven Structure
+        shell: bash
+        run: |
+          mkdir -p src/main/java/de/powersmp/powertools
+          mkdir -p src/main/resources
+          mkdir -p lib
+
+          if [ -f PowerTools.java ]; then
+            cp PowerTools.java src/main/java/de/powersmp/powertools/PowerTools.java
+          fi
+
+          if [ -f plugin.yml ]; then
+            cp plugin.yml src/main/resources/plugin.yml
+          fi
+
+          if [ -f config.yml ]; then
+            cp config.yml src/main/resources/config.yml
+          fi
+
+          if [ -f PowerEco.jar ] && [ ! -f lib/PowerEco.jar ]; then
+            cp PowerEco.jar lib/PowerEco.jar
+          fi
+
+      - name: Check Files
+        run: |
+          test -f src/main/java/de/powersmp/powertools/PowerTools.java
+          test -f src/main/resources/plugin.yml
+          test -f src/main/resources/config.yml
+          test -f lib/PowerEco.jar
+          test -f pom.xml
+
+      - name: Maven Build
+        run: mvn --batch-mode clean package
+
+      - name: Verify JAR
+        run: |
+          JAR=target/PowerTools-1.3.5.jar
+
+          test -f "$JAR"
+
+          jar tf "$JAR" | grep -Fx 'plugin.yml'
+          jar tf "$JAR" | grep -Fx 'config.yml'
+          jar tf "$JAR" | grep -Fx 'de/powersmp/powertools/PowerTools.class'
+
+          if jar tf "$JAR" | grep -q '^de/coreeco/'; then
+            echo "PowerEco darf nicht eingebettet sein!"
+            exit 1
+          fi
+
+          echo "PowerTools JAR erfolgreich geprüft!"
+
+      - name: Upload PowerTools
+        uses: actions/upload-artifact@v4
+        with:
+          name: PowerTools-1.3.5
+          path: target/PowerTools-1.3.5.jar
+          if-no-files-found: error
+          retention-days: 30
